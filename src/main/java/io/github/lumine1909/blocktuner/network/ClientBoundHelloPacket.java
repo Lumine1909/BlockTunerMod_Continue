@@ -26,11 +26,11 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import org.jetbrains.annotations.NotNullByDefault;
+import org.jspecify.annotations.NullMarked;
 
 import static io.github.lumine1909.blocktuner.BlockTuner.id;
 
-@NotNullByDefault
+@NullMarked
 public record ClientBoundHelloPacket(int protocolVersion) implements CustomPacketPayload {
 
     public static final Identifier ID = id("client_bound_hello");

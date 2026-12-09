@@ -23,17 +23,22 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundBlockEventPacket;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.NoteBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import org.jetbrains.annotations.NotNullByDefault;
+import org.jspecify.annotations.NullMarked;
 
 import static io.github.lumine1909.blocktuner.BlockTuner.id;
 
-@NotNullByDefault
+@NullMarked
 public record ServerBoundTuningPacket(BlockPos blockPos, int note) implements CustomPacketPayload {
 
     public static final Identifier ID = id("server_bound_tuning");
@@ -59,11 +64,17 @@ public record ServerBoundTuningPacket(BlockPos blockPos, int note) implements Cu
         }
         world.setBlock(pos, world.getBlockState(pos).setValue(NoteBlock.NOTE, note), 2 | 16);
         if (world.getBlockState(pos.above()).isAir()) {
-            NoteBlock block = (NoteBlock) world.getBlockState(pos).getBlock();
-            world.blockEvent(pos, block, 0, 0);
+            BlockState blockState = world.getBlockState(pos);
+            doBlockEvent(context.server(), world, pos, blockState);
             world.gameEvent(context.player(), GameEvent.NOTE_BLOCK_PLAY, pos);
         }
-        context.player().swing(InteractionHand.MAIN_HAND);
+        context.player().swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+    }
+
+    private static void doBlockEvent(MinecraftServer server, Level world, BlockPos pos, BlockState state) {
+        if (state.triggerEvent(world, pos, 0, 0)) {
+            server.getPlayerList().broadcast(null, pos.getX(), pos.getY(), pos.getZ(), 64.0, world.dimension(), new ClientboundBlockEventPacket(pos, Blocks.NOTE_BLOCK, 0, 0));
+        }
     }
 
     @Override

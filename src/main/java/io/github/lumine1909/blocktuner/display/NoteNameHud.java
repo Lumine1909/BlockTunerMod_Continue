@@ -33,20 +33,20 @@ public class NoteNameHud {
 
     public static void render(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
-        assert client.level != null;
-        assert client.player != null;
-        if (InputUtil.hasControlDown() && !client.player.isSpectator()) {
-            HitResult hitResult = client.hitResult;
-            if (hitResult != null && hitResult.getType() == HitResult.Type.BLOCK) {
-                BlockPos blockPos = ((BlockHitResult) hitResult).getBlockPos();
-                BlockState state = client.level.getBlockState(blockPos);
-                if (state.getBlock() == Blocks.NOTE_BLOCK) {
-                    int note = state.getValue(NoteBlock.NOTE);
-                    int x = client.getWindow().getGuiScaledWidth() / 2 + 4;
-                    int y = client.getWindow().getGuiScaledHeight() / 2 + 4;
-                    graphics.text(client.font, NoteNames.get(note) + ", " + note, x, y, 0xff66ccff);
-                }
-            }
+        if (client.level == null || client.player == null || !InputUtil.hasControlDown() || client.player.isSpectator()) {
+            return;
+        }
+        HitResult hitResult = client.hitResult;
+        if (hitResult == null || hitResult.getType() != HitResult.Type.BLOCK) {
+            return;
+        }
+        BlockPos blockPos = ((BlockHitResult) hitResult).getBlockPos();
+        BlockState state = client.level.getBlockState(blockPos);
+        if (state.getBlock() == Blocks.NOTE_BLOCK) {
+            int note = state.getValue(NoteBlock.NOTE);
+            int x = client.getWindow().getGuiScaledWidth() / 2 + 4;
+            int y = client.getWindow().getGuiScaledHeight() / 2 + 4;
+            graphics.text(client.font, NoteNames.get(note) + ", " + note, x, y, 0xff66ccff);
         }
     }
 }

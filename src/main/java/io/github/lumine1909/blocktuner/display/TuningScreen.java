@@ -18,6 +18,7 @@
 
 package io.github.lumine1909.blocktuner.display;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.lumine1909.blocktuner.BlockTuner;
 import io.github.lumine1909.blocktuner.BlockTunerConfig;
 import io.github.lumine1909.blocktuner.network.ServerBoundTuningPacket;
@@ -27,30 +28,30 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.block.Blocks;
-import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
 
 import javax.sound.midi.MidiDevice;
 import javax.sound.midi.MidiMessage;
 import javax.sound.midi.MidiUnavailableException;
 import javax.sound.midi.Receiver;
 
+import static com.mojang.blaze3d.platform.InputConstants.*;
 import static io.github.lumine1909.blocktuner.util.InputUtil.DUMMY_EVENT;
 
-@NotNullByDefault
+@NullMarked
 @Environment(EnvType.CLIENT)
 public class TuningScreen extends Screen {
 
@@ -67,7 +68,7 @@ public class TuningScreen extends Screen {
     protected int backgroundHeight = 112;
     protected int x;
     protected int y;
-    private @Nullable PianoKeyWidget pressedKey = null;
+    private @Nullable PianoKeyWidget mousePressedKey = null;
     private @Nullable MidiDevice currentDevice;
     private @Nullable Component deviceName;
     private boolean deviceAvailable = true;
@@ -83,37 +84,37 @@ public class TuningScreen extends Screen {
     }
 
     public static void sendTuningPacket(BlockPos pos, int note) {
-        note = Mth.clamp(note, 0, 24);
+        note = Math.clamp(note, 0, 24);
         ClientPlayNetworking.send(new ServerBoundTuningPacket(pos, note));
     }
 
-    protected static int keyToNote(int scanCode) {
-        return switch (scanCode) {
-            case 3, 38 -> 7;
-            case 4, 39 -> 9;
-            case 6 -> 12;
-            case 7 -> 14;
-            case 8 -> 16;
-            case 10 -> 19;
-            case 11 -> 21;
-            case 13 -> 24;
-            case 16, 51 -> 6;
-            case 17, 52 -> 8;
-            case 18, 53 -> 10;
-            case 19 -> 11;
-            case 20 -> 13;
-            case 21 -> 15;
-            case 22 -> 17;
-            case 23 -> 18;
-            case 24 -> 20;
-            case 25 -> 22;
-            case 26 -> 23;
-            case 34 -> 0;
-            case 35 -> 2;
-            case 36 -> 4;
-            case 48 -> 1;
-            case 49 -> 3;
-            case 50 -> 5;
+    protected static int keyToNote(int key) {
+        return switch (key) {
+            case KEY_G -> 0;
+            case KEY_B -> 1;
+            case KEY_H -> 2;
+            case KEY_N -> 3;
+            case KEY_J -> 4;
+            case KEY_M -> 5;
+            case KEY_COMMA, KEY_Q -> 6;
+            case KEY_L, KEY_2 -> 7;
+            case KEY_PERIOD, KEY_W -> 8;
+            case KEY_SEMICOLON, KEY_3 -> 9;
+            case KEY_SLASH, KEY_E -> 10;
+            case KEY_R -> 11;
+            case KEY_5 -> 12;
+            case KEY_T -> 13;
+            case KEY_6 -> 14;
+            case KEY_Y -> 15;
+            case KEY_7 -> 16;
+            case KEY_U -> 17;
+            case KEY_I -> 18;
+            case KEY_9 -> 19;
+            case KEY_O -> 20;
+            case KEY_0 -> 21;
+            case KEY_P -> 22;
+            case KEY_EQUALS -> 23;
+            case KEY_LBRACKET -> 24;
             default -> -1;
         };
     }
@@ -158,18 +159,13 @@ public class TuningScreen extends Screen {
         this.addRenderableWidget(new MidiSwitch(this.x + 216, this.y + 8));
         this.addRenderableWidget(new MidiDeviceRefreshButton(this.x + 232, this.y + 8));
 
-        this.addRenderableOnly(new KeySignature(this.x + 112, this.y + 8));
+        this.addRenderableWidget(new KeySignature(this.x + 112, this.y + 8));
         this.addRenderableWidget(new KeyAddSharpButton(this.x + 144, this.y + 8));
         this.addRenderableWidget(new KeyAddFlatButton(this.x + 144, this.y + 16));
 
         if (currentDevice != null && !currentDevice.isOpen()) {
             openCurrentDevice();
         }
-    }
-
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
     }
 
     @Override
@@ -180,8 +176,8 @@ public class TuningScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractBackground(graphics, mouseX, mouseY, a);
+    public void extractBackground(GuiGraphicsExtractor graphics) {
+        super.extractBackground(graphics);
         this.drawBackground(graphics);
     }
 
@@ -189,7 +185,7 @@ public class TuningScreen extends Screen {
         //RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         int i = (this.width - this.backgroundWidth) / 2;
         int j = (this.height - this.backgroundHeight) / 2;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, i, j, 0, 0, this.backgroundWidth, this.backgroundHeight, 256, 256);
+        graphics.blit(GuiPipeline.TEXTURED, TEXTURE, i, j, 0, 0, this.backgroundWidth, this.backgroundHeight, 256, 256);
     }
 
     @Override
@@ -200,8 +196,8 @@ public class TuningScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         this.setDragging(false);
-        if (pressedKey != null) {
-            return pressedKey.mouseReleased(event);
+        if (mousePressedKey != null) {
+            return mousePressedKey.mouseReleased(event);
         } else {
             return super.mouseReleased(event);
         }
@@ -209,14 +205,14 @@ public class TuningScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (BlockTunerConfig.isKeyToPiano() && event.key() != 256) {
-            int note = keyToNote(event.scancode());
+        if (BlockTunerConfig.isKeyToPiano() && event.key() != InputConstants.KEY_ESCAPE) {
+            int note = keyToNote(event.key());
             if (note >= 0 && note <= 24 && !pianoKeys[note].played) {
                 pianoKeys[note].onClick(DUMMY_EVENT, false);
             }
             return true;
         } else {
-            if (event.key() == 69) {
+            if (event.key() == InputConstants.KEY_ESCAPE) {
                 this.close();
                 return true;
             }
@@ -226,7 +222,7 @@ public class TuningScreen extends Screen {
 
     @Override
     public boolean keyReleased(KeyEvent event) {
-        int note = keyToNote(event.scancode());
+        int note = keyToNote(event.key());
         if (note >= 0 && note <= 24) {
             pianoKeys[note].onRelease(DUMMY_EVENT);
         }
@@ -258,7 +254,7 @@ public class TuningScreen extends Screen {
         }
     }
 
-    static class KeySignature implements Renderable {
+    static class KeySignature implements RenderableNonWidget {
 
         public int x;
         public int y;
@@ -269,11 +265,13 @@ public class TuningScreen extends Screen {
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor guiGraphics, int i, int j, float f) {
+        public void extractRenderState(GuiGraphicsExtractor graphics) {
             int keySignature = BlockTunerConfig.getKeySignature();
             //RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.x, this.y, (keySignature + 8) % 8 * 32, (float) (keySignature + 8) / 8 * 16 + 224, 32, 16, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, this.x, this.y, (keySignature + 8) % 8 * 32, (float) (keySignature + 8) / 8 * 16 + 224, 32, 16, 256, 256);
         }
+
+
     }
 
     abstract class PianoKeyWidget extends AbstractWidget {
@@ -287,8 +285,9 @@ public class TuningScreen extends Screen {
             pianoKeys[note] = this;
         }
 
+
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             if (!this.visible) {
                 return;
             }
@@ -299,12 +298,11 @@ public class TuningScreen extends Screen {
 
         @Override
         public void onClick(MouseButtonEvent mouseButtonEvent, boolean bl) {
-            pressedKey = this;
             played = true;
 
             if (minecraft.player != null && minecraft.getConnection() != null) {
                 sendTuningPacket(pos, note);
-                minecraft.player.swing(InteractionHand.MAIN_HAND);
+                minecraft.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
             }
 
             if (!BlockTunerConfig.isPlayMode()) {
@@ -315,7 +313,6 @@ public class TuningScreen extends Screen {
         @Override
         public void onRelease(MouseButtonEvent mouseButtonEvent) {
             played = false;
-            pressedKey = null;
         }
 
         @Override
@@ -324,6 +321,7 @@ public class TuningScreen extends Screen {
                 if (this.isValidClickButton(event.buttonInfo())) {
                     boolean b = this.isMouseOver(event.x(), event.y());
                     if (b) {
+                        mousePressedKey = this;
                         this.onClick(event, bl);
                         return true;
                     }
@@ -349,7 +347,8 @@ public class TuningScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
             this.isHovered = mouseX >= this.getX() && mouseY >= this.getY() && mouseX < this.getX() + this.width && mouseY < this.getY() + this.height;
             //RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
@@ -359,8 +358,8 @@ public class TuningScreen extends Screen {
             } else if (this.isHovered()) {
                 status = 2;
             }
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX(), this.getY(), 16 * status, 112, 16, 38, 256, 256);
-            super.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, this.getX(), this.getY(), 16 * status, 112, 16, 38, 256, 256);
+            super.extractWidgetRenderState(graphics);
         }
 
     }
@@ -375,7 +374,8 @@ public class TuningScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
             boolean mask = mouseX >= this.getX() + 8 - 8 * keyShape && mouseY >= this.getY() && mouseX < this.getX() + 24 - 8 * keyShape && mouseY < this.getY() + 13;
             this.isHovered = mouseX >= this.getX() && mouseY >= this.getY() && mouseX < this.getX() + this.width && mouseY < this.getY() + this.height;
             this.isHovered = this.isHovered && !mask;
@@ -389,8 +389,8 @@ public class TuningScreen extends Screen {
                 status = 2;
             }
 
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX(), this.getY(), 16 * status + 48 * keyShape + 48, 112, 16, 38, 256, 256);
-            super.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, this.getX(), this.getY(), 16 * status + 48 * keyShape + 48, 112, 16, 38, 256, 256);
+            super.extractWidgetRenderState(graphics);
         }
 
     }
@@ -402,7 +402,7 @@ public class TuningScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             //RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
             int status = 0;
@@ -412,7 +412,7 @@ public class TuningScreen extends Screen {
             if (this.isHovered()) {
                 status += 1;
             }
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX(), this.getY(), 192 + 16 * status, 112, 16, 16, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, this.getX(), this.getY(), 192 + 16 * status, 112, 16, 16, 256, 256);
             if (this.isHovered()) {
                 graphics.setTooltipForNextFrame(TuningScreen.this.font, PLAY_MODE_TOGGLE_TOOLTIP, TuningScreen.this.x - 8, TuningScreen.this.y - 2);
             }
@@ -436,7 +436,7 @@ public class TuningScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             //RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
             int status = 0;
@@ -446,7 +446,7 @@ public class TuningScreen extends Screen {
             if (this.isHovered()) {
                 status += 1;
             }
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX(), this.getY(), 192 + 16 * status, 128, 16, 16, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, this.getX(), this.getY(), 192 + 16 * status, 128, 16, 16, 256, 256);
             if (this.isHovered()) {
                 graphics.setTooltipForNextFrame(TuningScreen.this.font, KEY_TO_PIANO_TOGGLE_TOOLTIP, TuningScreen.this.x - 8, TuningScreen.this.y - 2);
             }
@@ -475,7 +475,7 @@ public class TuningScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             //RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
             int status = 0;
@@ -488,7 +488,7 @@ public class TuningScreen extends Screen {
             if (!deviceAvailable) {
                 status += 4;
             }
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX(), this.getY(), 192 + 16 * (status % 4), 144 + 16 * (status / 4), 16, 16, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, this.getX(), this.getY(), 192 + 16 * (status % 4), 144 + 16 * (status / 4), 16, 16, 256, 256);
             if (this.isHovered() && deviceName != null) {
                 graphics.setTooltipForNextFrame(TuningScreen.this.font, Component.translatable("settings.blocktuner.midi_device", deviceName), TuningScreen.this.x - 8, TuningScreen.this.y - 2);
             }
@@ -527,14 +527,14 @@ public class TuningScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             //RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
             int status = 0;
             if (this.isHovered()) {
                 status += 1;
             }
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX(), this.getY(), 192 + 16 * status, 176, 16, 16, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, this.getX(), this.getY(), 192 + 16 * status, 176, 16, 16, 256, 256);
             if (this.isHovered()) {
                 graphics.setTooltipForNextFrame(TuningScreen.this.font, MIDI_DEVICE_REFRESH_TOOLTIP, TuningScreen.this.x - 8, TuningScreen.this.y - 2);
             }
@@ -561,14 +561,14 @@ public class TuningScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             //RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
             int status = 0;
             if (this.isHovered()) {
                 status += 1;
             }
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX(), this.getY(), 8 * status, 152, 8, 8, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, this.getX(), this.getY(), 8 * status, 152, 8, 8, 256, 256);
         }
 
         @Override
@@ -591,14 +591,14 @@ public class TuningScreen extends Screen {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
             //RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
 
             int status = 0;
             if (this.isHovered()) {
                 status += 1;
             }
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, this.getX(), this.getY(), 8 * status + 16, 152, 8, 8, 256, 256);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, this.getX(), this.getY(), 8 * status + 16, 152, 8, 8, 256, 256);
         }
 
         @Override

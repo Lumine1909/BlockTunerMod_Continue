@@ -8,9 +8,6 @@ group = providers.gradleProperty("maven_group").get()
 
 loom {
     accessWidenerPath.set(file("src/main/resources/blocktuner.accesswidener"))
-    mixin {
-        defaultRefmapName.set("blocktuner-fabric-refmap.json")
-    }
 }
 
 dependencies {
@@ -44,7 +41,7 @@ java {
 
 tasks.jar {
     inputs.property("projectName", project.name)
-    archiveFileName.set("BlockTuner-fabric-${project.version}+MC-26.2.jar")
+    archiveFileName.set("BlockTuner-fabric-${project.version}+MC-26.4.jar")
 
     from("LICENSE") {
         rename { "${it}_${project.name}" }
